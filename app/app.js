@@ -17,13 +17,13 @@
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  function money(n) { return FB.formatMoney(n); }
-  function monthTxns(month) {
+  function formatMoney(n) { return FB.formatMoney(n); }
+  function transactionsForMonth(month) {
     return state.transactions.filter(function (t) { return t.date.slice(0, 7) === month; });
   }
   function monthTotals(month) {
     var income = 0, spending = 0;
-    monthTxns(month).forEach(function (t) {
+    transactionsForMonth(month).forEach(function (t) {
       if (t.type === 'income') income += t.amount; else spending += t.amount;
     });
     return { income: income, spending: spending, balance: income - spending };
@@ -34,7 +34,7 @@
   }
   function categoryTotals(month) {
     var totals = {};
-    monthTxns(month).forEach(function (t) {
+    transactionsForMonth(month).forEach(function (t) {
       if (t.type === 'expense') totals[t.category] = (totals[t.category] || 0) + t.amount;
     });
     return totals;
@@ -66,7 +66,7 @@
     return '<tr><td>' + esc(FB.formatDate(t.date)) + '</td>' +
       '<td>' + esc(t.payee) + '<br><span class="small muted">' + esc(t.who) + '</span></td>' +
       '<td><span class="cat-dot" style="background:' + color + '"></span>' + esc(t.category) + '</td>' +
-      '<td class="num money ' + cls + '">' + sign + esc(money(t.amount)) + '</td>' + actions + '</tr>';
+      '<td class="num money ' + cls + '">' + sign + esc(formatMoney(t.amount)) + '</td>' + actions + '</tr>';
   }
 
   function txTable(txns, withActions) {
@@ -81,7 +81,7 @@
 
   function renderDashboard() {
     var totals = monthTotals(currentMonth);
-    var txns = monthTxns(currentMonth).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+    var txns = transactionsForMonth(currentMonth).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
     var catTotals = categoryTotals(currentMonth);
     var topCats = Object.keys(catTotals).sort(function (a, b) { return catTotals[b] - catTotals[a]; }).slice(0, 6);
     var spentPct = totals.income > 0 ? Math.round(totals.spending / totals.income * 100) : 0;
@@ -95,16 +95,16 @@
       '<div class="page-head"><h1>' + esc(monthLabel(currentMonth)) + ' at a glance</h1>' +
       '<p>How the Fern household is doing this month.</p></div>' +
       '<div class="grid cols-4">' +
-      statCard('Money in', money(totals.income), txns.filter(function (t) { return t.type === 'income'; }).length + ' payments received', 'accent') +
-      statCard('Money out', money(totals.spending), spentPct + '% of income spent') +
-      statCard('Left over', money(totals.balance), totals.balance >= 0 ? 'On track — sweep it to savings' : 'Over budget this month', totals.balance >= 0 ? '' : '') +
-      statCard('Savings goals', money(goalSaved), 'of ' + money(goalTarget) + ' saved overall') +
+      statCard('Money in', formatMoney(totals.income), txns.filter(function (t) { return t.type === 'income'; }).length + ' payments received', 'accent') +
+      statCard('Money out', formatMoney(totals.spending), spentPct + '% of income spent') +
+      statCard('Left over', formatMoney(totals.balance), totals.balance >= 0 ? 'On track — sweep it to savings' : 'Over budget this month', totals.balance >= 0 ? '' : '') +
+      statCard('Savings goals', formatMoney(goalSaved), 'of ' + formatMoney(goalTarget) + ' saved overall') +
       '</div>' +
       '<div class="grid cols-2" style="margin-top:1rem">' +
       '<section class="card"><h2>Where the money went</h2>' +
       '<canvas id="donutChart" class="chart" role="img" aria-label="Donut chart of spending by category"></canvas>' +
       '<ul class="legend">' + topCats.map(function (c) {
-        return '<li><span><span class="cat-dot" style="background:' + FB.CATEGORY_COLORS[c] + '"></span>' + esc(c) + '</span><strong class="money">' + esc(money(catTotals[c])) + '</strong></li>';
+        return '<li><span><span class="cat-dot" style="background:' + FB.CATEGORY_COLORS[c] + '"></span>' + esc(c) + '</span><strong class="money">' + esc(formatMoney(catTotals[c])) + '</strong></li>';
       }).join('') + '</ul></section>' +
       '<section class="card"><h2>Budget check</h2>' +
       '<p class="muted">' + (overCount === 0 ? 'Every category is inside its budget this month. Nice going.' : overCount + ' categor' + (overCount === 1 ? 'y is' : 'ies are') + ' over budget — see Budgets for the detail.') + '</p>' +
@@ -136,7 +136,7 @@
 
   function renderTransactions() {
     var cats = ['all'].concat(FB.EXPENSE_CATEGORIES, FB.INCOME_CATEGORIES);
-    var txns = monthTxns(currentMonth).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+    var txns = transactionsForMonth(currentMonth).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
     var filtered = txns.filter(function (t) {
       if (txFilter.type !== 'all' && t.type !== txFilter.type) return false;
       if (txFilter.category !== 'all' && t.category !== txFilter.category) return false;
@@ -150,7 +150,7 @@
 
     var html =
       '<div class="page-head"><h1>Transactions — ' + esc(monthLabel(currentMonth)) + '</h1>' +
-      '<p>' + filtered.length + ' of ' + txns.length + ' shown · ' + esc(money(totals.income)) + ' in, ' + esc(money(totals.spending)) + ' out.</p></div>' +
+      '<p>' + filtered.length + ' of ' + txns.length + ' shown · ' + esc(formatMoney(totals.income)) + ' in, ' + esc(formatMoney(totals.spending)) + ' out.</p></div>' +
       '<section class="card" style="margin-bottom:1rem"><h2>' + (editingId ? 'Edit transaction' : 'Add a transaction') + '</h2>' +
       '<form id="txForm"><div class="form-grid">' +
       '<label>Date<input type="date" id="fDate" required value="' + currentMonth + '-27"></label>' +
@@ -222,7 +222,7 @@
       b.addEventListener('click', function () {
         var id = b.getAttribute('data-del');
         var t = state.transactions.filter(function (x) { return x.id === id; })[0];
-        if (t && window.confirm('Delete "' + t.payee + '" (' + money(t.amount) + ')?')) {
+        if (t && window.confirm('Delete "' + t.payee + '" (' + formatMoney(t.amount) + ')?')) {
           state.transactions = state.transactions.filter(function (x) { return x.id !== id; });
           save(); render();
         }
@@ -255,14 +255,14 @@
     return rows.map(function (r) {
       var pct = r.budget > 0 ? Math.round(r.actual / r.budget * 100) : 0;
       var cls = r.actual > r.budget ? 'over' : pct >= 80 ? 'warn' : '';
-      var pill = r.actual > r.budget ? '<span class="pill over">Over by ' + esc(money(r.actual - r.budget)) + '</span>'
+      var pill = r.actual > r.budget ? '<span class="pill over">Over by ' + esc(formatMoney(r.actual - r.budget)) + '</span>'
         : pct >= 80 ? '<span class="pill warn">' + pct + '% used</span>'
         : '<span class="pill ok">' + pct + '% used</span>';
       var left = r.budget - r.actual;
       return '<div class="budget-row"><div><strong>' + esc(r.cat) + '</strong> ' + pill + '</div>' +
-        '<div class="figures money">' + esc(money(r.actual)) + ' of ' + esc(money(r.budget)) + '</div>' +
+        '<div class="figures money">' + esc(formatMoney(r.actual)) + ' of ' + esc(formatMoney(r.budget)) + '</div>' +
         '<div class="bar"><span class="' + cls + '" style="width:' + Math.min(pct, 100) + '%"></span></div>' +
-        '<div class="figures">' + (left >= 0 ? esc(money(left)) + ' left this month' : 'Over budget — move money from another category') + '</div></div>';
+        '<div class="figures">' + (left >= 0 ? esc(formatMoney(left)) + ' left this month' : 'Over budget — move money from another category') + '</div></div>';
     }).join('');
   }
 
@@ -274,12 +274,12 @@
 
     var html =
       '<div class="page-head"><h1>Budgets — ' + esc(monthLabel(currentMonth)) + '</h1>' +
-      '<p>Monthly spending plan: ' + esc(money(totalActual)) + ' spent of ' + esc(money(totalBudget)) + ' planned (' +
+      '<p>Monthly spending plan: ' + esc(formatMoney(totalActual)) + ' spent of ' + esc(formatMoney(totalBudget)) + ' planned (' +
       Math.round(totalActual / totalBudget * 100) + '%). Change a budget and it saves at once.</p></div>' +
       '<div class="grid cols-3">' +
-      statCard('Planned spending', money(totalBudget), 'Across ' + FB.EXPENSE_CATEGORIES.length + ' categories') +
-      statCard('Actually spent', money(totalActual), totals.spending > totalBudget ? 'Over the plan' : 'Inside the plan') +
-      statCard('Still to spend', money(Math.max(totalBudget - totalActual, 0)), totalActual > totalBudget ? 'Plan exceeded by ' + money(totalActual - totalBudget) : 'Room left in the plan') +
+      statCard('Planned spending', formatMoney(totalBudget), 'Across ' + FB.EXPENSE_CATEGORIES.length + ' categories') +
+      statCard('Actually spent', formatMoney(totalActual), totals.spending > totalBudget ? 'Over the plan' : 'Inside the plan') +
+      statCard('Still to spend', formatMoney(Math.max(totalBudget - totalActual, 0)), totalActual > totalBudget ? 'Plan exceeded by ' + formatMoney(totalActual - totalBudget) : 'Room left in the plan') +
       '</div>' +
       '<section class="card" style="margin-top:1rem"><h2>Category budgets</h2>' + budgetRowsHtml(currentMonth, 0) + '</section>' +
       '<section class="card" style="margin-top:1rem"><h2>Adjust the plan</h2>' +
@@ -308,14 +308,14 @@
 
     var html =
       '<div class="page-head"><h1>Savings goals</h1>' +
-      '<p>' + esc(money(totalSaved)) + ' saved toward ' + esc(money(totalTarget)) + ' of goals — ' + pct + '% of the way there.</p></div>' +
+      '<p>' + esc(formatMoney(totalSaved)) + ' saved toward ' + esc(formatMoney(totalTarget)) + ' of goals — ' + pct + '% of the way there.</p></div>' +
       '<div class="grid cols-2">' + state.goals.map(function (g) {
         var gpct = Math.round(g.saved / g.target * 100);
         var remaining = g.target - g.saved;
         return '<section class="card goal"><div><h2>' + esc(g.name) + '</h2><p class="muted small">' + esc(g.note) + '</p></div>' +
-          '<div class="target money"><strong>' + esc(money(g.saved)) + '</strong> of ' + esc(money(g.target)) + '</div>' +
+          '<div class="target money"><strong>' + esc(formatMoney(g.saved)) + '</strong> of ' + esc(formatMoney(g.target)) + '</div>' +
           '<div class="bar"><span style="width:' + Math.min(gpct, 100) + '%;background:' + g.color + '"></span></div>' +
-          '<div class="figures small muted">' + gpct + '% saved · ' + (remaining > 0 ? esc(money(remaining)) + ' to go' : 'Goal reached!') + '</div>' +
+          '<div class="figures small muted">' + gpct + '% saved · ' + (remaining > 0 ? esc(formatMoney(remaining)) + ' to go' : 'Goal reached!') + '</div>' +
           '<form class="goal-form" data-goal="' + g.id + '">' +
           '<input type="number" min="1" step="1" placeholder="Add $…" aria-label="Amount to add to ' + esc(g.name) + '" required>' +
           '<button class="btn amber small" type="submit">Add to goal</button></form></section>';
@@ -376,23 +376,23 @@
     var bestMonth = FB.MONTHS.map(function (m) { return { key: m.key, label: m.label, t: monthTotals(m.key) }; })
       .sort(function (a, b) { return b.t.balance - a.t.balance; })[0];
     var insights = [];
-    if (biggest) insights.push('Biggest cost this month is <strong>' + esc(biggest.label) + '</strong> at ' + esc(money(biggest.value)) + ' — mostly the fixed mortgage, so the lever is elsewhere.');
+    if (biggest) insights.push('Biggest cost this month is <strong>' + esc(biggest.label) + '</strong> at ' + esc(formatMoney(biggest.value)) + ' — mostly the fixed mortgage, so the lever is elsewhere.');
     var grocery = catTotals['Groceries'] || 0;
     var groceryBudget = state.budgets['Groceries'];
     insights.push(grocery > groceryBudget
-      ? 'Groceries ran <strong>' + esc(money(grocery - groceryBudget)) + ' over budget</strong> in ' + esc(monthLabel(currentMonth)) + '. A weekly shop cap of ' + esc(money(Math.round(groceryBudget / 4))) + ' would have kept it inside.'
-      : 'Groceries stayed inside budget in ' + esc(monthLabel(currentMonth)) + ' — ' + esc(money(groceryBudget - grocery)) + ' unspent.');
-    insights.push('<strong>' + esc(bestMonth.label) + '</strong> was the best month so far, leaving ' + esc(money(bestMonth.t.balance)) + ' after all spending.');
+      ? 'Groceries ran <strong>' + esc(formatMoney(grocery - groceryBudget)) + ' over budget</strong> in ' + esc(monthLabel(currentMonth)) + '. A weekly shop cap of ' + esc(formatMoney(Math.round(groceryBudget / 4))) + ' would have kept it inside.'
+      : 'Groceries stayed inside budget in ' + esc(monthLabel(currentMonth)) + ' — ' + esc(formatMoney(groceryBudget - grocery)) + ' unspent.');
+    insights.push('<strong>' + esc(bestMonth.label) + '</strong> was the best month so far, leaving ' + esc(formatMoney(bestMonth.t.balance)) + ' after all spending.');
     var threeMonthSave = FB.MONTHS.reduce(function (s, m) { return s + monthTotals(m.key).balance; }, 0);
-    insights.push('Across September to November the household kept <strong>' + esc(money(threeMonthSave)) + '</strong> of its income — about ' + esc(money(Math.round(threeMonthSave / 3))) + ' a month toward savings goals.');
+    insights.push('Across September to November the household kept <strong>' + esc(formatMoney(threeMonthSave)) + '</strong> of its income — about ' + esc(formatMoney(Math.round(threeMonthSave / 3))) + ' a month toward savings goals.');
 
     var html =
       '<div class="page-head"><h1>Reports &amp; insights</h1>' +
       '<p>Three months of the Fern household, September to November 2026.</p></div>' +
       '<div class="grid cols-3">' +
-      statCard('Income · 3 months', money(totalIncome), 'Paychecks plus freelance') +
-      statCard('Spending · 3 months', money(totalSpending), 'Average ' + money(avgMonthly) + ' a month') +
-      statCard('Kept · 3 months', money(totalIncome - totalSpending), Math.round((totalIncome - totalSpending) / totalIncome * 100) + '% of income saved') +
+      statCard('Income · 3 months', formatMoney(totalIncome), 'Paychecks plus freelance') +
+      statCard('Spending · 3 months', formatMoney(totalSpending), 'Average ' + formatMoney(avgMonthly) + ' a month') +
+      statCard('Kept · 3 months', formatMoney(totalIncome - totalSpending), Math.round((totalIncome - totalSpending) / totalIncome * 100) + '% of income saved') +
       '</div>' +
       '<div class="grid cols-2" style="margin-top:1rem">' +
       '<section class="card"><h2>Income vs spending by month</h2>' +
