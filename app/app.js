@@ -21,21 +21,26 @@
   function transactionsForMonth(month) {
     return state.transactions.filter(function (t) { return t.date.slice(0, 7) === month; });
   }
+  function sumAmounts(list) {
+    return list.reduce(function (s, t) { return s + t.amount; }, 0);
+  }
   function monthTotals(month) {
-    var income = 0, spending = 0;
-    transactionsForMonth(month).forEach(function (t) {
-      if (t.type === 'income') income += t.amount; else spending += t.amount;
-    });
+    var txns = transactionsForMonth(month);
+    var income = sumAmounts(txns.filter(function (t) { return t.type === 'income'; }));
+    var spending = sumAmounts(txns.filter(function (t) { return t.type !== 'income'; }));
     return { income: income, spending: spending, balance: income - spending };
   }
   function monthLabel(month) {
     var found = FB.MONTHS.filter(function (m) { return m.key === month; })[0];
     return found ? found.label : month;
   }
+  function addAmount(totals, key, amount) {
+    totals[key] = (totals[key] || 0) + amount;
+  }
   function categoryTotals(month) {
     var totals = {};
     transactionsForMonth(month).forEach(function (t) {
-      if (t.type === 'expense') totals[t.category] = (totals[t.category] || 0) + t.amount;
+      if (t.type === 'expense') addAmount(totals, t.category, t.amount);
     });
     return totals;
   }
